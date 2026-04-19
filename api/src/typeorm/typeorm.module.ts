@@ -8,6 +8,7 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
     TypeOrmLibModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => {
+        const host = configService.get('DATABASE_HOST');
         return {
           type: 'postgres',
           host: configService.get('DATABASE_HOST'),

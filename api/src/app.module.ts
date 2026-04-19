@@ -7,6 +7,7 @@ import { ConfigModule } from '@nestjs/config';
 import { HttpModule } from '@nestjs/axios';
 import { TypeormModule } from './typeorm/typeorm.module';
 import { EventsModule } from './events/events.module';
+import { join } from 'path';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { EventsModule } from './events/events.module';
     ResourceModule,
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: join(__dirname, '..', '..', '.env'),
     }),
     TypeormModule,
     EventsModule,
