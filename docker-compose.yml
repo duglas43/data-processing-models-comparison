@@ -64,6 +64,31 @@ services:
 
       KAFKA_CLUSTER_ID: "test-cluster-123"
 
+  spark-master:
+    image: apache/spark:3.5.1
+    container_name: spark-master
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    volumes:
+      - ./batch-job:/opt/spark-apps
+    ports:
+      - "7077:7077" # cluster
+      - "8080:8080" # UI
+    environment:
+      - SPARK_NO_DAEMONIZE=true
+
+  spark-worker:
+    image: apache/spark:3.5.1
+    container_name: spark-worker
+    depends_on:
+      - spark-master
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    ports:
+      - "8081:8081"
+    environment:
+      - SPARK_NO_DAEMONIZE=true
+
 volumes:
   postgres:
   clickhouse_data:
