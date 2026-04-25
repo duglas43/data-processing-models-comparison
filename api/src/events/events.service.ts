@@ -5,7 +5,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Event } from './entities/event.entity';
 import { CreateEventDto } from './dtos';
 import { EventMessage } from './events/event.message';
@@ -14,16 +14,24 @@ import { EVENTS_KAFKA_CLIENT, EVENTS_TOPIC } from './events.constants';
 import { lastValueFrom } from 'rxjs';
 
 @Injectable()
-export class EventsService implements OnModuleInit {
+export class EventsService {
   constructor(
     @InjectRepository(Event)
     private readonly eventRepository: Repository<Event>,
+    private readonly dataSource: DataSource,
     @Inject(EVENTS_KAFKA_CLIENT)
     private readonly kafkaClient: ClientKafka,
   ) {}
 
-  async onModuleInit() {
-    await this.kafkaClient.connect();
+  public async onModuleInit() {
+    await this.dataSource.query(`CREATE TABLE IF NOT EXISTS events_progress (
+    id INT PRIMARY KEY,
+    last_timestamp BIGINT
+    );
+    INSERT INTO events_progress (id, last_timestamp)
+    VALUES (1, 0)
+    ON CONFLICT (id) DO NOTHING;
+`);
   }
 
   async create(dto: CreateEventDto) {
@@ -44,7 +52,7 @@ export class EventsService implements OnModuleInit {
       producedAt: Date.now(),
     };
 
-    await lastValueFrom(this.kafkaClient.emit(EVENTS_TOPIC, eventMessage));
+    this.kafkaClient.emit(EVENTS_TOPIC, eventMessage);
 
     return entity;
   }

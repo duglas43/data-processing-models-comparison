@@ -1,0 +1,14 @@
+@startuml
+actor Client
+
+Client -> API : HTTP /events
+API -> Postgres : save event
+API -> Kafka : publish event
+
+Kafka -> Consumer : stream processing
+Consumer -> ClickHouse : fast results
+
+Postgres -> Spark : batch processing
+Spark -> ClickHouse : accurate results
+
+@enduml

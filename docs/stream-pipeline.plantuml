@@ -1,0 +1,11 @@
+@startuml
+actor Client
+
+Client -> API : HTTP /events
+API -> Postgres : save event
+API -> Kafka : publish event
+
+Kafka -> Consumer : consume
+Consumer -> ClickHouse : write aggregates
+
+@enduml

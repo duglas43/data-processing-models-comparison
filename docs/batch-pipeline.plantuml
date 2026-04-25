@@ -1,0 +1,10 @@
+@startuml
+actor Client
+
+Client -> API : HTTP /events
+API -> Postgres : save event
+
+Postgres -> Spark : read events
+Spark -> ClickHouse : write aggregates
+
+@enduml

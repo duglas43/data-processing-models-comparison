@@ -4,12 +4,12 @@ import { AggregatorService } from './aggregator.service';
 
 @Controller()
 export class StreamConsumerController {
+  counter = 0;
   constructor(private readonly aggregator: AggregatorService) {}
 
   @MessagePattern('events')
   async handleEvent(@Payload() message: any) {
-    console.log('Received message:', message);
-
-    await this.aggregator.processEvent(message);
+    console.log(`counter: ${this.counter++}`);
+    this.aggregator.processEvent(message);
   }
 }

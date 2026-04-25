@@ -18,10 +18,8 @@ export class AggregatorService {
 
   constructor(private readonly clickhouse: ClickHouseService) {}
 
-  async processEvent(event: any) {
-    const now = Date.now();
-
-    await this.clickhouse.insertLatency({
+  processEvent(event: any) {
+    this.clickhouse.insertLatency({
       architecture: 'stream',
       event_id: event.eventId,
       event_time: toClickhouseDate(new Date(event.timestamp)),
@@ -49,15 +47,15 @@ export class AggregatorService {
       w.revenue += event.price || 0;
     }
 
-    await this.flush();
+    this.flush();
   }
 
-  private async flush() {
+  private flush() {
     const now = Date.now();
 
     for (const [start, data] of this.windows.entries()) {
       if (now - start > this.windowSize) {
-        await this.clickhouse.insertResult({
+        this.clickhouse.insertResult({
           window_start: toClickhouseDate(new Date(start)),
           window_end: toClickhouseDate(new Date(start + this.windowSize)),
           architecture: 'stream',

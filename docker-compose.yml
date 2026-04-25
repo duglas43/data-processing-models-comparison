@@ -3,8 +3,11 @@ services:
     build: ./api
     container_name: api
     env_file: .env
+    restart: always
     ports:
       - "3000:3000"
+    depends_on:
+      - postgres
 
   stream-consumer:
     build: ./stream-consumer
@@ -13,6 +16,16 @@ services:
     restart: always
     ports:
       - "3001:3001"
+    depends_on:
+      - api
+      - kafka
+
+  load-generator:
+    build: ./load-generator
+    container_name: load-generator
+    env_file: .env
+    depends_on:
+      - api
 
   postgres:
     image: postgres
@@ -26,13 +39,14 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_USER: postgres
+      POSTGRES_DB: data_processing_models_comparison
       TZ: Europe/Moscow
 
   clickhouse:
     image: clickhouse/clickhouse-server
     container_name: clickhouse
     ports:
-      - "8123:8123" # HTTP
+      - "8124:8123" # HTTP
       - "9000:9000" # Native
     volumes:
       - clickhouse_data:/var/lib/clickhouse
@@ -54,7 +68,7 @@ services:
 
       # --- listeners ---
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,CONTROLLER://kafka:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
 
       # --- misc ---
@@ -63,19 +77,36 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
 
       KAFKA_CLUSTER_ID: "test-cluster-123"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
 
   spark-master:
     image: apache/spark:3.5.1
     container_name: spark-master
-    command: >
-      /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
     volumes:
       - ./batch-job:/opt/spark-apps
     ports:
-      - "7077:7077" # cluster
-      - "8080:8080" # UI
+      - "7077:7077"
+      - "8080:8080"
     environment:
       - SPARK_NO_DAEMONIZE=true
+      - BATCH_INTERVAL=10
+    command: >
+      bash -c "
+        echo 'Starting Spark Master...';
+        /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master &
+        
+        sleep 5;
+
+        echo 'Starting batch loop...';
+        while true; do
+          echo 'Running spark job...';
+          /opt/spark/bin/spark-submit --master spark://spark-master:7077 --deploy-mode client --conf spark.jars.ivy=/tmp/.ivy2 --conf spark.pyspark.python=python3 --packages org.postgresql:postgresql:42.7.3,ru.yandex.clickhouse:clickhouse-jdbc:0.3.2 file:///opt/spark-apps/job.py;
+
+          echo 'Sleeping...';
+          sleep $$BATCH_INTERVAL;
+        done
+      "
 
   spark-worker:
     image: apache/spark:3.5.1
@@ -84,6 +115,7 @@ services:
       - spark-master
     command: >
       /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+
     ports:
       - "8081:8081"
     environment:
@@ -92,3 +124,4 @@ services:
 volumes:
   postgres:
   clickhouse_data:
+  kafka_data:
